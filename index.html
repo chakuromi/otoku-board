@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="知らなきゃ損" />
+  <title>今日の知らなきゃ損ボード</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
+      background-color: #fff7f8;
+      background-image: radial-gradient(#ffe3e8 1px, transparent 1px);
+      background-size: 18px 18px;
+      color: #4a3f46;
+    }
+    .card-body { display: none; }
+    .card.open .card-body { display: block; }
+    .card.open .chevron { transform: rotate(180deg); }
+    .soft-shadow {
+      box-shadow: 0 6px 20px -6px rgba(244, 114, 148, 0.18), 0 2px 6px -2px rgba(74, 63, 70, 0.05);
+    }
+    .chip-active {
+      background-color: #ff6b8b !important;
+      color: #ffffff !important;
+      border-color: #ff6b8b !important;
+      box-shadow: 0 3px 10px -2px rgba(255, 107, 139, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+  <header class="bg-white/90 backdrop-blur-md border-b border-rose-100 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-rose-300 to-pink-400 flex items-center justify-center text-white text-lg shadow-sm">🎁</div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight text-rose-950">今日の知らなきゃ損ボード</h1>
+          <p id="status-text" class="text-[11px] text-rose-400 font-medium">データを読み込み中...</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="reload-btn" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-3 py-1.5 rounded-full transition">再読込</button>
+        <button id="open-import-btn" class="text-xs bg-gradient-to-r from-rose-400 to-pink-400 hover:opacity-90 text-white font-bold px-3 py-1.5 rounded-full shadow-sm transition">手動読込</button>
+      </div>
+    </div>
+    <div class="bg-rose-50/70 border-t border-rose-100/80">
+      <div class="max-w-3xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+        <select id="sort-select" class="bg-white border border-rose-200 rounded-full px-3 py-1.5 font-bold text-rose-900">
+          <option value="deadline">締切が近い順</option>
+          <option value="discount">割引率が高い順</option>
+          <option value="impact">差の大きさ順</option>
+          <option value="newest">新しく見つけた順</option>
+        </select>
+        <select id="genre-select" class="bg-white border border-rose-200 rounded-full px-3 py-1.5 font-bold text-rose-900">
+          <option value="ALL">ジャンル: ぜんぶ</option>
+          <option value="飲食店">① 飲食店</option>
+          <option value="コンビニ">② コンビニ</option>
+          <option value="飲み物・お酒の無料引換">③ 飲み物・お酒の無料引換</option>
+          <option value="化粧品・日用品のサンプル">④ 化粧品・日用品のサンプル</option>
+          <option value="小売店・家電量販店">⑤ 小売店・家電量販店</option>
+          <option value="ネット通販・ネットキャンペーン">⑥ ネット通販・ネットキャンペーン</option>
+          <option value="お金・ポイント・キャッシュレス">⑦ お金・ポイント・キャッシュレス</option>
+          <option value="アプリ・新規登録の特典">⑧ アプリ・新規登録の特典</option>
+          <option value="旅行・レジャー・映画">⑨ 旅行・レジャー・映画</option>
+          <option value="サブスクの無料体験">⑩ サブスクの無料体験</option>
+        </select>
+        <button data-filter="no-effort" class="filter-chip bg-white border border-rose-200 text-rose-700 px-3 py-1.5 rounded-full font-bold transition">手間なしだけ</button>
+        <button data-filter="nationwide" class="filter-chip bg-white border border-rose-200 text-rose-700 px-3 py-1.5 rounded-full font-bold transition">全国だけ</button>
+        <button data-filter="first-come" class="filter-chip bg-white border border-rose-200 text-rose-700 px-3 py-1.5 rounded-full font-bold transition">先着だけ</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 mt-5 space-y-6">
+    <div id="fallback-banner" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-2xl px-4 py-2.5 leading-relaxed">
+      同じフォルダの <code>deals.json</code> を自動取得できなかったため、サンプルデータを表示しています。
+    </div>
+    <section id="urgent-section" class="hidden space-y-3">
+      <div class="bg-gradient-to-r from-rose-500 to-red-400 text-white text-xs font-extrabold px-4 py-2 rounded-2xl flex items-center justify-between shadow-sm">
+        <span>⏰ 今日まで・明日までのお急ぎカード</span>
+        <span id="urgent-count" class="bg-white/25 px-2.5 py-0.5 rounded-full">0件</span>
+      </div>
+      <div id="urgent-list" class="space-y-3"></div>
+    </section>
+    <section id="main-section" class="space-y-3">
+      <div class="flex items-center justify-between text-xs px-1">
+        <span class="font-extrabold text-rose-900">開催中のカード</span>
+        <span id="main-count" class="bg-white border border-rose-200 text-rose-500 font-bold px-2.5 py-0.5 rounded-full">0件</span>
+      </div>
+      <div id="main-list" class="space-y-3"></div>
+    </section>
+    <section id="archived-section" class="hidden pt-4 border-t border-rose-200/70 space-y-2">
+      <button id="toggle-archived-btn" class="w-full flex items-center justify-between text-xs font-bold text-rose-400 hover:text-rose-600 px-2 py-1.5 rounded-xl hover:bg-white/60 transition">
+        <span>しまったカード（やった・興味なし） <span id="archived-count">0</span>件</span>
+        <span>表示切替 ▾</span>
+      </button>
+      <div id="archived-list" class="hidden space-y-2.5 opacity-80"></div>
+    </section>
+    <section id="weekly-section" class="pt-4 border-t border-rose-200/70">
+      <div class="bg-white border border-rose-100 rounded-3xl overflow-hidden soft-shadow">
+        <button id="toggle-weekly-btn" type="button" class="w-full p-4 flex items-center justify-between text-left hover:bg-rose-50/40 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="text-lg">🌸</span>
+            <div>
+              <h2 class="text-sm font-extrabold text-rose-950">日曜夜のふりかえりレポート</h2>
+              <p id="weekly-period" class="text-[11px] text-rose-400 font-medium">読み込み中...</p>
+            </div>
+          </div>
+          <span id="weekly-chevron" class="text-rose-300 text-sm transition-transform">▾</span>
+        </button>
+        <div id="weekly-body" class="hidden border-t border-rose-100 bg-rose-50/30 p-4 space-y-4 text-xs">
+          <div><h3 class="font-extrabold text-rose-900 mb-2">👑 今週のMVPカード TOP3</h3><div id="weekly-mvp-list" class="space-y-2"></div></div>
+          <div><h3 class="font-extrabold text-rose-900 mb-2">🔍 新しく足してみない？（監視先の提案）</h3><div id="weekly-sites-list" class="space-y-2"></div></div>
+          <div><h3 class="font-extrabold text-rose-900 mb-2">✨ 新しいジャンルの提案</h3><div id="weekly-genres-list" class="space-y-2"></div></div>
+          <div><h3 class="font-extrabold text-rose-900 mb-1.5">💤 今週1枚も出なかった監視先</h3><p id="weekly-zero-list" class="text-rose-700 bg-white border border-rose-100 rounded-2xl px-3 py-2"></p></div>
+        </div>
+      </div>
+    </section>
+    <section id="x-section" class="pt-4 border-t border-rose-200/70">
+      <h2 class="text-xs font-extrabold text-rose-900/80 mb-2.5 px-1">🐦 Xで応募するもの（自分で見る）</h2>
+      <ul id="x-list" class="bg-white border border-rose-100 rounded-2xl divide-y divide-rose-50 text-xs soft-shadow overflow-hidden"></ul>
+    </section>
+  </main>
+
+  <div id="import-modal" class="hidden fixed inset-0 bg-rose-950/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 space-y-3 shadow-xl border border-rose-100">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm text-rose-950">JSONを手動で読み込む</h3>
+        <button id="close-import-btn" class="text-rose-300 hover:text-rose-500 text-xl leading-none font-bold">×</button>
+      </div>
+      <textarea id="json-textarea" rows="8" class="w-full border border-rose-200 rounded-2xl p-3 text-xs font-mono bg-rose-50/40"></textarea>
+      <div class="flex justify-end"><button id="apply-json-btn" class="bg-gradient-to-r from-rose-400 to-pink-400 text-white text-xs font-bold px-5 py-2.5 rounded-full shadow-sm">ボードに反映する</button></div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_DATA = { generated_date: new Date().toISOString().slice(0, 10), deals: [], x_campaigns: [] };
+    const SAMPLE_WEEKLY = { report_date: new Date().toISOString().slice(0, 10), period: "サンプル表示（weekly_report.json 未作成）", top3_mvp: [], suggested_sites: [], suggested_genres: [], zero_hit_sites: [] };
+    const STORAGE_KEY_ACTIONS = "otoku_board_actions_v1";
+    let currentData = null;
+    let activeFilters = new Set();
+    let userActions = JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIONS) || "{}");
+    function saveActions() { localStorage.setItem(STORAGE_KEY_ACTIONS, JSON.stringify(userActions)); }
+    function parseDiscount(str) { if (!str || str === "不明") return -1; const n = parseInt(String(str).replace(/[^0-9]/g, ""), 10); return Number.isNaN(n) ? -1 : n; }
+    function impactScore(i) { return i === "かなり" ? 3 : i === "まあまあ" ? 2 : i === "ちょっと" ? 1 : 0; }
+    function daysLeftLabel(d, e) { return d === 0 ? "今日まで" : d === 1 ? "明日まで" : (typeof d === "number" && d > 1) ? `あと${d}日（〜${e}）` : (e && e !== "不明" ? `〜${e}` : "期限不明"); }
+    function isExpired(deal) {
+      if (typeof deal.days_left === "number" && deal.days_left < 0) return true;
+      if (deal.end_date && deal.end_date !== "不明") return deal.end_date < new Date().toISOString().slice(0, 10);
+      return false;
+    }
+    function createCardElement(deal, isArchived = false) {
+      const card = document.createElement("article");
+      card.className = "card bg-white border border-rose-100 rounded-3xl overflow-hidden soft-shadow transition hover:border-rose-200";
+      const urgentBadge = deal.days_left === 0 ? `<span class="bg-rose-500 text-white font-extrabold px-2 py-0.5 rounded-full">今日まで</span>` : deal.days_left === 1 ? `<span class="bg-amber-100 text-amber-700 font-extrabold px-2 py-0.5 rounded-full">明日まで</span>` : `<span class="bg-rose-50 text-rose-500 font-bold px-2 py-0.5 rounded-full">${daysLeftLabel(deal.days_left, deal.end_date)}</span>`;
+      const statusTag = isArchived ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${userActions[deal.id] === 'done' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${userActions[deal.id] === 'done' ? 'やった' : '興味なし'}</span>` : "";
+      card.innerHTML = `<button type="button" class="card-header w-full text-left p-4 flex items-start justify-between gap-3"><div class="space-y-2 min-w-0"><div class="flex flex-wrap items-center gap-1.5 text-[11px]">${statusTag}<span class="bg-purple-50 text-purple-600 font-bold px-2 py-0.5 rounded-full">${deal.genre || "不明"}</span>${urgentBadge}<span class="bg-sky-50 text-sky-600 font-bold px-2 py-0.5 rounded-full">${deal.effort || "不明"}</span><span class="bg-teal-50 text-teal-600 font-bold px-2 py-0.5 rounded-full">${deal.target || "不明"}</span></div><h3 class="font-extrabold text-[15px] text-rose-950 leading-snug">${deal.title}</h3><p class="text-xs font-extrabold text-emerald-600 bg-emerald-50/80 inline-block px-2.5 py-1 rounded-xl">${deal.summary || "不明"}</p><div class="flex flex-wrap items-center gap-3 text-[11px] text-rose-400"><span>割引率: <strong class="text-rose-800">${deal.discount_rate || "不明"}</strong></span><span>差の大きさ: <strong class="text-rose-800">${deal.impact || "不明"}</strong></span><span>形: <strong class="text-rose-800">${deal.format || "不明"}</strong></span></div></div><span class="chevron text-rose-300 text-sm transition-transform shrink-0 mt-1">▾</span></button><div class="card-body border-t border-rose-100 bg-rose-50/40 px-4 py-3.5 text-xs space-y-3"><div><p class="font-extrabold text-rose-900 mb-1">やり方</p><ol class="list-decimal list-inside space-y-1 text-rose-900/80">${(deal.steps || ["不明"]).map(s => `<li>${s}</li>`).join("")}</ol></div><div><p class="font-extrabold text-rose-900 mb-0.5">注意</p><p class="text-rose-900/80">${deal.caution || "不明"}</p></div><div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-rose-100"><a href="${deal.source_url}" target="_blank" rel="noopener noreferrer" class="text-rose-500 hover:underline font-extrabold">元の記事を開く ↗</a><div class="flex items-center gap-2">${isArchived ? `<button type="button" data-action="restore" data-id="${deal.id}" class="bg-white border border-rose-200 text-rose-600 px-3 py-1.5 rounded-full font-bold">戻す</button>` : `<button type="button" data-action="done" data-id="${deal.id}" class="bg-emerald-400 text-white px-3.5 py-1.5 rounded-full font-extrabold shadow-sm">やった！</button><button type="button" data-action="dismissed" data-id="${deal.id}" class="bg-rose-100 text-rose-600 px-3 py-1.5 rounded-full font-bold">興味なし</button>`}</div></div><p class="text-[10px] text-rose-300 text-right font-medium">${deal.footer_note || "最後は公式で確かめてね"}</p></div>`;
+      card.querySelector(".card-header").addEventListener("click", () => card.classList.toggle("open"));
+      card.querySelectorAll("[data-action]").forEach(btn => btn.addEventListener("click", e => { e.stopPropagation(); const id = btn.dataset.id, action = btn.dataset.action; if (action === "restore") delete userActions[id]; else userActions[id] = action; saveActions(); render(); }));
+      return card;
+    }
+    function render() {
+      if (!currentData) return;
+      const sortBy = document.getElementById("sort-select").value;
+      const genre = document.getElementById("genre-select").value;
+      const filtered = (currentData.deals || []).filter(d => !isExpired(d)).filter(d => {
+        if (genre !== "ALL" && d.genre !== genre) return false;
+        if (activeFilters.has("no-effort") && d.effort !== "なし") return false;
+        if (activeFilters.has("nationwide") && d.target !== "全国") return false;
+        if (activeFilters.has("first-come") && !(d.format || "").includes("先着")) return false;
+        return true;
+      });
+      filtered.sort((a, b) => sortBy === "deadline" ? (typeof a.days_left === "number" ? a.days_left : 9999) - (typeof b.days_left === "number" ? b.days_left : 9999) : sortBy === "discount" ? parseDiscount(b.discount_rate) - parseDiscount(a.discount_rate) : sortBy === "impact" ? impactScore(b.impact) - impactScore(a.impact) : 0);
+      const activeDeals = filtered.filter(d => !userActions[d.id]);
+      const archivedDeals = filtered.filter(d => !!userActions[d.id]);
+      const urgentDeals = activeDeals.filter(d => d.days_left === 0 || d.days_left === 1);
+      const normalDeals = activeDeals.filter(d => d.days_left !== 0 && d.days_left !== 1);
+      document.getElementById("urgent-section").classList.toggle("hidden", urgentDeals.length === 0);
+      document.getElementById("urgent-count").textContent = `${urgentDeals.length}件`;
+      const urgentList = document.getElementById("urgent-list"); urgentList.innerHTML = ""; urgentDeals.forEach(d => urgentList.appendChild(createCardElement(d)));
+      const mainList = document.getElementById("main-list"); mainList.innerHTML = "";
+      document.getElementById("main-count").textContent = `${normalDeals.length}件`;
+      if (normalDeals.length === 0 && urgentDeals.length === 0) mainList.innerHTML = `<div class="bg-white border border-dashed border-rose-200 rounded-3xl p-8 text-center text-xs text-rose-400 font-bold">条件に合うカードがまだありません</div>`;
+      else normalDeals.forEach(d => mainList.appendChild(createCardElement(d)));
+      document.getElementById("archived-section").classList.toggle("hidden", archivedDeals.length === 0);
+      document.getElementById("archived-count").textContent = archivedDeals.length;
+      const archivedList = document.getElementById("archived-list"); archivedList.innerHTML = ""; archivedDeals.forEach(d => archivedList.appendChild(createCardElement(d, true)));
+      const xItems = currentData.x_campaigns || [];
+      document.getElementById("x-list").innerHTML = xItems.length === 0 ? `<li class="px-4 py-3 text-rose-300 font-medium">現在、Xで応募するものは登録されていません。</li>` : xItems.map(x => `<li class="px-4 py-3 flex items-center justify-between gap-3"><span class="text-rose-900 font-medium truncate">${x.title}</span><a href="${x.source_url}" target="_blank" rel="noopener noreferrer" class="text-rose-500 hover:underline font-extrabold shrink-0">見る ↗</a></li>`).join("");
+    }
+    function renderWeeklyReport(report) {
+      document.getElementById("weekly-period").textContent = report.period || `更新日: ${report.report_date || "不明"}`;
+      document.getElementById("weekly-mvp-list").innerHTML = (report.top3_mvp || []).length === 0 ? `<p class="text-rose-300">まだ集計されていません。</p>` : report.top3_mvp.map(m => `<div class="bg-white border border-rose-100 rounded-2xl p-3 space-y-1"><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-rose-950">${m.rank}位. ${m.title}</span><span class="bg-purple-50 text-purple-600 font-bold px-2 py-0.5 rounded-full text-[10px] shrink-0">${m.genre || ""}</span></div><p class="text-emerald-600 font-bold">${m.summary || ""}</p><p class="text-rose-400 text-[11px]">${m.reason || ""}</p>${m.source_url ? `<a href="${m.source_url}" target="_blank" rel="noopener noreferrer" class="inline-block text-rose-500 font-bold hover:underline">元の記事 ↗</a>` : ""}</div>`).join("");
+      document.getElementById("weekly-sites-list").innerHTML = (report.suggested_sites || []).length === 0 ? `<p class="text-rose-300">提案はありません。</p>` : report.suggested_sites.map(s => `<div class="bg-white border border-rose-100 rounded-2xl p-3 space-y-0.5"><div class="flex items-center justify-between gap-2"><span class="font-extrabold text-rose-950">${s.name}</span>${s.url ? `<a href="${s.url}" target="_blank" rel="noopener noreferrer" class="text-rose-500 font-bold hover:underline shrink-0">見る ↗</a>` : ""}</div><p class="text-rose-400 text-[11px]">${s.reason || ""}</p></div>`).join("");
+      document.getElementById("weekly-genres-list").innerHTML = (report.suggested_genres || []).length === 0 ? `<p class="text-rose-300">提案はありません。</p>` : report.suggested_genres.map(g => `<div class="bg-white border border-rose-100 rounded-2xl p-3"><p class="font-extrabold text-rose-950">${g.name}</p><p class="text-rose-400 text-[11px]">${g.reason || ""}</p></div>`).join("");
+      const zeros = report.zero_hit_sites || [];
+      document.getElementById("weekly-zero-list").textContent = zeros.length === 0 ? "すべての監視先から情報が見つかりました（0件のサイトはありません）。" : zeros.join(" / ");
+    }
+    async function loadAllData() {
+      const statusText = document.getElementById("status-text"), fallbackBanner = document.getElementById("fallback-banner");
+      statusText.textContent = "読み込み中...";
+      try { const res = await fetch(`./deals.json?t=${Date.now()}`, { cache: "no-store" }); if (!res.ok) throw new Error(); currentData = await res.json(); fallbackBanner.classList.add("hidden"); statusText.textContent = `更新日: ${currentData.generated_date || "不明"}（自動読込済）`; }
+      catch (e) { currentData = SAMPLE_DATA; fallbackBanner.classList.remove("hidden"); statusText.textContent = `更新日: ${SAMPLE_DATA.generated_date}（サンプル表示中）`; }
+      render();
+      try { const wRes = await fetch(`./weekly_report.json?t=${Date.now()}`, { cache: "no-store" }); if (!wRes.ok) throw new Error(); renderWeeklyReport(await wRes.json()); }
+      catch (e) { renderWeeklyReport(SAMPLE_WEEKLY); }
+    }
+    document.getElementById("sort-select").addEventListener("change", render);
+    document.getElementById("genre-select").addEventListener("change", render);
+    document.getElementById("reload-btn").addEventListener("click", loadAllData);
+    document.querySelectorAll(".filter-chip").forEach(btn => btn.addEventListener("click", () => { const k = btn.dataset.filter; if (activeFilters.has(k)) { activeFilters.delete(k); btn.classList.remove("chip-active"); } else { activeFilters.add(k); btn.classList.add("chip-active"); } render(); }));
+    document.getElementById("toggle-archived-btn").addEventListener("click", () => document.getElementById("archived-list").classList.toggle("hidden"));
+    document.getElementById("toggle-weekly-btn").addEventListener("click", () => { document.getElementById("weekly-body").classList.toggle("hidden"); document.getElementById("weekly-chevron").classList.toggle("rotate-180"); });
+    const modal = document.getElementById("import-modal");
+    document.getElementById("open-import-btn").addEventListener("click", () => modal.classList.remove("hidden"));
+    document.getElementById("close-import-btn").addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("apply-json-btn").addEventListener("click", () => { try { currentData = JSON.parse(document.getElementById("json-textarea").value); document.getElementById("fallback-banner").classList.add("hidden"); document.getElementById("status-text").textContent = `更新日: ${currentData.generated_date || "不明"}（手動読込済）`; modal.classList.add("hidden"); render(); } catch (e) { alert("JSONの形式が正しくありません。"); } });
+    loadAllData();
+  </script>
+</body>
+</html>
